@@ -7,7 +7,9 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "0 6 * * 1"
+    # Saturday, off the hour: the Monday 06:00 slot fired 6 to 19 hours late, into
+    # peak demand, and GitHub cancels a job that gets no macOS runner in 15 min.
+    - cron: "17 3 * * 6"
   workflow_dispatch:
 
 concurrency:

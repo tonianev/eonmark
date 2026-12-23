@@ -151,5 +151,15 @@
     "top.tiebreak": "Tiebreak {time} · You {count}% · Bot {cap}%",
     "top.tiebreak_spectate": "Tiebreak {time} · Blue {count}% · Red {cap}%",
     "speed.paused": "PAUSED",
+    // M7: the pause menu (`menu/pause_menu.rs`).
+    "pause.title": "Paused",
+    "pause.resume": "Resume",
+    "pause.ui_scale": "UI scale",
+    "pause.ui_scale_limited": "Held to {count}% by the window size",
+    "pause.volume": "Volume",
+    "pause.fullscreen": "Fullscreen",
+    "pause.off": "Off",
+    "pause.on": "On",
+    "pause.quit_to_menu": "Quit to menu",
   },
 )

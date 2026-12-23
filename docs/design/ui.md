@@ -146,10 +146,22 @@ The acceptance run: `just m5a-checks` (`scripts/m5a_checks.sh`, background mode)
 | Menu | Entered by | Contents |
 | --- | --- | --- |
 | Main menu | app start, Quit to menu | New Game (difficulty Easy/Standard/Hard, seed, faction: Freeholders), Quit. The seed field defaults to a fresh value and accepts a typed number so a match can be replayed by hand. M6 ships the selector (below); the faction stays M7. |
-| Pause menu | Esc during a match | Resume, UI scale, volume, Borderless fullscreen toggle (`WindowMode::BorderlessFullscreen` with `Window::borderless_game`; exclusive fullscreen is never used), Quit to menu. The sim does not tick while this menu is open. |
+| Pause menu | Esc during a match (spectating included) | Resume, UI scale, volume, Borderless fullscreen toggle (`WindowMode::BorderlessFullscreen` with `Window::borderless_game`; exclusive fullscreen is never used), Quit to menu. The sim does not tick while this menu is open. As built in M7, below. |
 | Game over | `Sim::outcome()` returns `Some` | Victory or Defeat, decisive or tiebreak, duration, units lost by kind, Towns annexed, ages reached, minutes spent at the Yield Cap, the replay's final hash and file name, Play Again (same settings, new seed), Main menu. M6 (slice 3, below); M5a shipped the minimal overlay above. |
 
-States: `Menu` and `Skirmish` only (`menu::AppState`, M5b). M6 adds no state (it amends the earlier plan of `Paused` and `GameOver` states): the end of a match stays the `sim_driver::MatchOver` resource, which the game-over screen shows, and the pause is `speed::GameSpeed::paused`, a `PauseReason` of `Key` (Space, the active pause: orders, camera and selection work) or `Menu` (M7's Esc pause menu, which also gates `hud::WorldInputSet` through `speed::world_input_allowed`, wired into `hud::gate_world_input` already: `the_menu_pause_gates_world_input_and_the_key_pause_does_not`; nothing sets `Menu` before M7). Pause through the menu and pause through Space are the same sim state; the menu adds the overlay. At M2 the app started straight into a skirmish (or the `--scenario`) and had no states.
+States: `Menu` and `Skirmish` only (`menu::AppState`, M5b). M6 adds no state (it amends the earlier plan of `Paused` and `GameOver` states): the end of a match stays the `sim_driver::MatchOver` resource, which the game-over screen shows, and the pause is `speed::GameSpeed::paused`, a `PauseReason` of `Key` (Space, the active pause: orders, camera and selection work) or `Menu` (M7's Esc pause menu, which also gates `hud::WorldInputSet` through `speed::world_input_allowed`, wired into `hud::gate_world_input` already: `the_menu_pause_gates_world_input_and_the_key_pause_does_not`; `GameSpeed::open_menu` sets it). Pause through the menu and pause through Space are the same sim state; the menu adds the overlay. At M2 the app started straight into a skirmish (or the `--scenario`) and had no states.
+
+### Pause menu (M7)
+
+`menu/pause_menu.rs` (`PauseMenuPlugin`), built from `menu/widgets.rs`.
+
+- **Open and close.** The menu is open exactly while `GameSpeed::paused` is `PauseReason::Menu`; `sync_pause_menu` spawns and despawns the panel to match, so a rebuilt match closes it. Esc opens it in the normal order mode and clears the selection; in attack-move or placement mode the first Esc only leaves the mode. Esc again, or Resume, closes it. A Space pause under the menu is still there afterwards. There is no pause menu over the main menu or the game-over screen. Space, `-` and `=` do nothing while it is open. Lines: `pause-menu: open tick=<n>`, `pause-menu: closed tick=<n>`, `pause-menu: quit to menu tick=<n>`.
+- **UI scale** (75, 100, 125, 150 per cent) sets Bevy's `UiScale`, which multiplies every `Val::Px` and font size. The HUD needs 1280 x 720 logical px, so a scale over 100 is held to what the window has room for (`settings::effective_percent`): 125 needs 1600 x 900 and 150 needs 1920 x 1080. The menu then says "Held to 100% by the window size", and a larger window or fullscreen gets the chosen scale. Code that turns window px into UI px divides by `UiScale` (the drag box, the minimap's drag).
+- **Volume** (0 to 100 in steps of 10) is stored and has no effect until M7-3 adds audio.
+- **Fullscreen** toggles `Window::mode` and is not stored.
+- **Quit to menu** is the game-over screen's Main Menu: the replay gets its trailer at the current tick with no outcome, and verifies.
+- **Settings file.** `settings.rs` keeps the UI scale and the volume in `settings.ron` in the `directories` config directory (macOS: `~/Library/Application Support/com.tonianev.Eonmark/`; Linux: `~/.config/eonmark/`), read at startup and written on every change. A missing or unreadable file gives 100 and 80 with one warning. Background runs, scenarios and `--new-game-after-seconds` neither read nor write it.
+- `--pause-menu-at-tick <n>` opens the menu at an exact tick.
 
 ### New Game selector (M6)
 
@@ -222,8 +234,8 @@ Keys the design fixes are given as such. Keys marked "proposed" are not fixed by
 | Pause | Space (`speed::speed_keys`): the active pause, in every build (M6 owner decision 7): the camera, selection, orders and the command card work, orders queue in `PendingCommands` and go out with the first tick after it; a centred "PAUSED" banner on a light scrim that lets every click through. Active in the running match before its outcome, spectating included | M6 |
 | Game speed x1 / x2 / x4 | minus and equals (and the numpad's) step down and up, saturating; a click on the top bar's speed chip cycles x1, x2, x4 (amber at x4); `--speed <1|2|4>` starts at it. The speed persists across Play Again | M6 |
 | Jump to the last alert | Backspace (`alert::jump_to_alert`) centres the camera on the last under-attack alert | M6 |
-| Clear selection, cancel attack-move | Esc (`selection::clear_selection_on_escape`, `orders::order_mode_keys`) | M2 |
-| Pause menu | Esc (the same key once the menu exists; it then also clears the selection) | M7 (ROADMAP M7; M6 ships the Space pause only) |
+| Cancel attack-move or placement | Esc (`orders::order_mode_keys`) | M2 |
+| Pause menu | Esc in the normal order mode (`menu::pause_menu::pause_menu_keys`); it also clears the selection | M7 |
 | Camera pan | W A S D, arrow keys, edge scroll, two-finger trackpad scroll (`MouseScrollUnit::Pixel`) (`camera.rs`; S and A are shared with Stop and attack-move, see Open questions) | M2 |
 | Camera zoom | mouse wheel (`MouseScrollUnit::Line`), trackpad pinch (`PinchGesture`, Bevy `gestures` feature) | M2 |
 | Show or hide the debug grid (the 8-tile gizmo grid) | G (`ground::toggle_grid`, a view setting that works while spectating and after the outcome); the grid is off by default, `--grid` starts with it on (art-pass owner decision 11: no debug furniture on the stream) | art pass |

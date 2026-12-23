@@ -33,6 +33,9 @@ bevy_egui = { workspace = true, optional = true }
 bevy-inspector-egui = { workspace = true, optional = true }
 # Replay directory (`ProjectDirs::from("com", "tonianev", "Eonmark").data_dir()/replays`).
 directories.workspace = true
+# The settings file (`settings.rs`): UI scale and volume as RON.
+serde.workspace = true
+ron.workspace = true
 
 # Native macOS menu with the custom Cmd-Q item (`macos_menu.rs`). Mac only, so the
 # Linux clippy job never compiles it; `default-features = false` drops muda's

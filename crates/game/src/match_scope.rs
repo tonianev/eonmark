@@ -268,8 +268,7 @@ pub fn rebuild_match(world: &mut World, setup: MatchSetup, announce: bool) -> Re
         fixed.discard_overstep(std::time::Duration::MAX);
     }
     if let Some(mut speed) = world.get_resource_mut::<crate::speed::GameSpeed>() {
-        speed.paused = None;
-        speed.pause_at = None;
+        speed.clear_pause();
     }
     crate::outcome::hide_game_over(world);
     if let Some(focus) = focus {

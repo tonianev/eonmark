@@ -111,7 +111,8 @@ impl Speed {
 /// Why the game is paused. `Key` (Space, `--pause-at-tick`) is the active
 /// pause: world input stays on. `Menu` is M7's Esc pause menu, which also
 /// gates `hud::WorldInputSet` ([`world_input_allowed`], wired into
-/// `hud::gate_world_input`); nothing sets it before M7.
+/// `hud::gate_world_input`); [`GameSpeed::open_menu`] sets it and
+/// [`GameSpeed::close_menu`] restores what it covered.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PauseReason {
     /// Space or the `--pause-at-tick` automation aid.
@@ -130,6 +131,9 @@ pub struct GameSpeed {
     pub paused: Option<PauseReason>,
     /// `--pause-at-tick`: pause when the sim reaches this tick.
     pub pause_at: Option<u32>,
+    /// `--pause-menu-at-tick`: open the pause menu when the sim reaches
+    /// this tick (M7).
+    pub menu_at: Option<u32>,
     /// `--pause-seconds`: how long an automatic pause lasts (real time).
     pub pause_for: Option<Duration>,
     /// `Time<Real>` seconds when the current pause started.
@@ -138,6 +142,9 @@ pub struct GameSpeed {
     pub paused_tick: u32,
     /// `true` when the current pause came from `--pause-at-tick`.
     auto: bool,
+    /// The pause the menu covers: a Space pause survives a menu open and
+    /// close (M7).
+    under_menu: Option<PauseReason>,
     /// Set by [`GameSpeed::hold`] when it paused; [`print_pause_lines`]
     /// stamps the start.
     just_paused: bool,
@@ -154,8 +161,53 @@ impl GameSpeed {
         self.paused.is_some()
     }
 
+    /// `true` while the pause menu is open (M7).
+    pub fn menu_open(&self) -> bool {
+        self.paused == Some(PauseReason::Menu)
+    }
+
+    /// Open the pause menu at `tick`: the pause becomes `Menu`, and the one
+    /// it covers (Space, or none) comes back with [`GameSpeed::close_menu`].
+    pub fn open_menu(&mut self, tick: u32, now: f64) {
+        if self.menu_open() {
+            return;
+        }
+        self.under_menu = self.paused;
+        if self.paused.is_none() {
+            self.paused_since = now;
+            self.paused_tick = tick;
+        }
+        self.paused = Some(PauseReason::Menu);
+        println!("pause-menu: open tick={tick}");
+    }
+
+    /// Close the pause menu at `tick`: back to the Space pause it covered,
+    /// or on with the match.
+    pub fn close_menu(&mut self, tick: u32) {
+        if self.menu_open() {
+            self.paused = self.under_menu.take();
+            println!("pause-menu: closed tick={tick}");
+        }
+    }
+
+    /// No pause of any kind, and none scheduled: a rebuilt match starts
+    /// running at the speed it had (`match_scope::rebuild_match`).
+    pub fn clear_pause(&mut self) {
+        self.paused = None;
+        self.under_menu = None;
+        self.pause_at = None;
+        self.menu_at = None;
+    }
+
+    /// `true` when `tick` is where `--pause-at-tick` or
+    /// `--pause-menu-at-tick` stops the match.
+    pub fn stops_at(&self, tick: u32) -> bool {
+        self.pause_at == Some(tick) || self.menu_at == Some(tick)
+    }
+
     /// Called by `step_sim` before each step at `tick`: pauses when `tick`
-    /// is the `--pause-at-tick` target, and returns `true` while paused (no
+    /// is the `--pause-at-tick` or `--pause-menu-at-tick` target, and
+    /// returns `true` while paused (no
     /// step, the overstep is discarded by the caller).
     pub fn hold(&mut self, tick: u32) -> bool {
         if self.paused.is_none() && self.pause_at == Some(tick) {
@@ -165,6 +217,12 @@ impl GameSpeed {
             self.just_paused = true;
             self.paused_tick = tick;
             println!("pause: on tick={tick}");
+        }
+        if self.menu_at == Some(tick) {
+            self.menu_at = None;
+            // The clock is stamped by `print_pause_lines` (none here).
+            self.just_paused = self.just_paused || self.paused.is_none();
+            self.open_menu(tick, self.paused_since);
         }
         self.paused.is_some()
     }
@@ -318,6 +376,7 @@ impl Plugin for SpeedPlugin {
                 (
                     speed_keys
                         .run_if(match_running)
+                        .run_if(world_input_allowed)
                         .run_if(not(resource_exists::<MatchOver>)),
                     end_timed_pause,
                     count_orders_while_paused,
@@ -411,7 +470,9 @@ fn end_timed_pause(real: Res<Time<Real>>, sim: NonSend<SimHandle>, mut speed: Re
     let Some(len) = speed.pause_for else {
         return;
     };
-    if speed.auto && !speed.just_paused {
+    // The timer never closes the pause menu; it ends the pause under it
+    // once the menu is closed.
+    if speed.auto && !speed.just_paused && !speed.menu_open() {
         let now = real.elapsed_secs_f64();
         if now - speed.paused_since >= len.as_secs_f64() {
             let tick = sim.tick();
@@ -448,7 +509,7 @@ fn print_driver_line(
     println!("{}", stats.driver_line(&driver));
 }
 
-/// Run condition for M7's pause menu: world input is off only while the
+/// Run condition for the pause menu (M7): world input is off only while the
 /// menu pauses the game (the `Key` pause is active).
 pub fn world_input_allowed(speed: Option<Res<GameSpeed>>) -> bool {
     speed.is_none_or(|s| s.paused != Some(PauseReason::Menu))
@@ -560,7 +621,8 @@ fn update_speed_ui(
         }
     }
     for mut v in &mut banner {
-        *v = if speed.is_paused() {
+        // The pause menu brings its own panel.
+        *v = if speed.is_paused() && !speed.menu_open() {
             Visibility::Inherited
         } else {
             Visibility::Hidden

@@ -125,6 +125,7 @@ Take the first seed of each style above every seed used before, order the three 
    |---|---|
    | `cargo-deny`: `error[yanked]` | `cargo update -p <crate> --precise <next patch>`, read its changelog, and re-run the affected crate's tests (PR #57: async-executor 1.14.0 to 1.14.1) |
    | game-linux: `render_watchdog ... not ready after 20 s` with one `worst_ms` near 20000 | a stalled runner (PR #57): re-run the failed job once; if it repeats, PLAN H3 |
+   | release-check cancelled after 15 min with no steps, `The job was not acquired by Runner` in its annotations | GitHub had no macOS runner free, not a build failure: re-run the failed job once, later in the day |
    | fixture policy | a `.hash` changed without a bump: P4 |
    | fun-gate | a data or bot change moved a line: P6, and never weaken the check |
    | macOS only | reproduce the step's command on Linux first; if it is Mac-only, write it up for the owner |

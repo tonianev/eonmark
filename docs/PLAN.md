@@ -38,14 +38,14 @@ Lanes: **G** game and UI (`crates/game`), **S** sim, bot and data, **A** assets,
 | X1 | S | Fixtures to `fixtures/`, faction-agnostic tests, rename-aware fixture policy | S | low | done (#59) |
 | T1 | R | Guard and speed tools (`roadmap.sh`, `check_roadmap_ticks.py`, `quick_check.sh`, `check_plan_refs.py`, `check_doc_links.py`) | S | low | done (#59) |
 | H2 | S | The fun gate as one command (`fun_gate_all.sh`, `same_outcomes.sh`) | S | low | done (#59) |
-| [M7-1](wp/M7-1.md) | G | Esc pause menu and settings | M | low | ready |
+| [M7-1](wp/M7-1.md) | G | Esc pause menu and settings | M | low | done (#70) |
 | [M7-2](wp/M7-2.md) | A | Vendor the Kenney UI, icons and audio | S to M | medium | waiting (O3: kenney.nl rejects scripted clients) |
 | H1 | R | File the unfiled good first issues (#60 to #64) | S | low | done (#59) |
 | [M8-1](wp/M8-1.md) | R | CI hygiene: pinned actions, Dependabot | S | low | ready |
 | [M6-1](wp/M6-1.md) | S | Ingest the fun-gate matches | S | low | waiting (O1) |
 | [M6-2](wp/M6-2.md) | S | Tuning round, 0 to 3 of them | M | high | conditional (M6-1 finds a failure) |
 | [M6-3](wp/M6-3.md) | S | Close M6 | S | low | waiting (M6-1) |
-| [M7-3](wp/M7-3.md) | G | Audio | M | low | waiting (M7-1, M7-2) |
+| [M7-3](wp/M7-3.md) | G | Audio | M | low | waiting (M7-2) |
 | [M7-4](wp/M7-4.md) | G | Kenney panels and icons | M | medium | waiting (M7-2) |
 | [M7-5](wp/M7-5.md) | S | Fog in the sim and the faction choice (the one bump) | L | medium | waiting (M6-3) |
 | [M7-6](wp/M7-6.md) | G | Fog in the game | L | medium | waiting (M7-5, M7-4) |

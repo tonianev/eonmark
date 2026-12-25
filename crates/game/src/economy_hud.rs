@@ -48,6 +48,16 @@ use crate::sim_driver::{LOCAL_PLAYER, SimEventMsg, SimHandle};
 /// which also checks that every key the game's sources pass to
 /// `UiStrings::hud` as a literal is listed here).
 pub const HUD_KEYS: &[(&str, &[&str])] = &[
+    // The pause menu (M7).
+    ("pause.title", &[]),
+    ("pause.resume", &[]),
+    ("pause.ui_scale", &[]),
+    ("pause.ui_scale_limited", &["count"]),
+    ("pause.volume", &[]),
+    ("pause.fullscreen", &[]),
+    ("pause.off", &[]),
+    ("pause.on", &[]),
+    ("pause.quit_to_menu", &[]),
     // Top bar (M3b; M4b age readout and Advance button).
     ("pop", &["used", "cap"]),
     ("rate", &["rate"]),

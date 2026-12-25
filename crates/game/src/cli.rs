@@ -96,6 +96,7 @@ Options:
   --speed <1|2|4>              Start at game speed x1 (default), x2 or x4 (- and = step
                                it, Space pauses; the replay is the same at any speed).
   --pause-at-tick <TICK>       Pause when the sim reaches TICK (exactly), as Space does.
+  --pause-menu-at-tick <TICK>  Open the pause menu when the sim reaches TICK, as Esc does.
   --pause-seconds <S>          With --pause-at-tick: unpause after S real seconds.
   --play-again-after-seconds <S>
                                The Play Again proxy: S seconds after the game-over
@@ -260,6 +261,8 @@ pub struct Cli {
     pub speed: Option<u32>,
     /// `--pause-at-tick <tick>` (M6).
     pub pause_at_tick: Option<u32>,
+    /// `--pause-menu-at-tick <tick>` (M7).
+    pub pause_menu_at_tick: Option<u32>,
     /// `--pause-seconds <s>` (M6, with `--pause-at-tick`).
     pub pause_seconds: Option<f64>,
     /// `--play-again-after-seconds <s>` (M6): the Play Again proxy.
@@ -316,6 +319,7 @@ impl Default for Cli {
             spectate_b: None,
             speed: None,
             pause_at_tick: None,
+            pause_menu_at_tick: None,
             pause_seconds: None,
             play_again_after_seconds: None,
             new_game_after_seconds: None,
@@ -432,6 +436,9 @@ impl Cli {
                     cli.speed = Some(n);
                 }
                 "--pause-at-tick" => cli.pause_at_tick = Some(parse_value(&arg, args.next())?),
+                "--pause-menu-at-tick" => {
+                    cli.pause_menu_at_tick = Some(parse_value(&arg, args.next())?);
+                }
                 "--pause-seconds" | "--play-again-after-seconds" => {
                     let secs: f64 = parse_value(&arg, args.next())?;
                     if !secs.is_finite() || secs < 0.0 {
@@ -565,6 +572,7 @@ impl Cli {
                 (cli.personality.is_some(), "--personality"),
                 (cli.speed.is_some(), "--speed"),
                 (cli.pause_at_tick.is_some(), "--pause-at-tick"),
+                (cli.pause_menu_at_tick.is_some(), "--pause-menu-at-tick"),
                 (
                     cli.play_again_after_seconds.is_some(),
                     "--play-again-after-seconds",
@@ -633,6 +641,14 @@ impl Cli {
     /// window at all.
     pub fn starts_in_menu(&self) -> bool {
         self.scenario.is_none() && !self.skip_menu && !self.spectate
+    }
+
+    /// Whether this launch is a person's: it reads and writes
+    /// `settings.ron` (M7). A scripted run (background, a scenario, the New
+    /// Game proxy) keeps the defaults, so no player's UI scale moves what
+    /// it measures or clicks.
+    pub fn uses_settings_file(&self) -> bool {
+        !self.background_mode() && self.scenario.is_none() && self.new_game_after_seconds.is_none()
     }
 
     /// Hash checkpoint cadence in ticks: 1 under `--hash-every-tick`, else
@@ -861,6 +877,7 @@ mod tests {
                 spectate_b: None,
                 speed: None,
                 pause_at_tick: None,
+                pause_menu_at_tick: None,
                 pause_seconds: None,
                 play_again_after_seconds: None,
                 new_game_after_seconds: None,
@@ -1273,6 +1290,35 @@ mod tests {
         assert_eq!(cli.resolve_data_dir(), PathBuf::from("/x/data"));
     }
 
+    /// M7: the pause menu's proxy flag, and which launches keep settings.
+    #[test]
+    fn pause_menu_at_tick_parses_and_scripted_runs_keep_no_settings() {
+        assert_eq!(
+            parse(&["--skip-menu", "--pause-menu-at-tick", "200"]),
+            Ok(Parsed::Run(Cli {
+                skip_menu: true,
+                pause_menu_at_tick: Some(200),
+                ..Cli::default()
+            }))
+        );
+        assert!(parse(&["--pause-menu-at-tick"]).is_err());
+        assert!(parse(&["--pause-menu-at-tick", "soon"]).is_err());
+        let background = Cli {
+            background: true,
+            ..Cli::default()
+        };
+        assert!(!background.uses_settings_file());
+        for args in [
+            vec!["--scenario", "units200"],
+            vec!["--new-game-after-seconds", "1"],
+        ] {
+            let Ok(Parsed::Run(cli)) = parse(&args) else {
+                panic!("{args:?}");
+            };
+            assert!(!cli.uses_settings_file(), "{args:?}");
+        }
+    }
+
     /// M6 slice 3: speed, pause, Play Again, spectated seats, and
     /// `--fast-forward-to` with `--skip-menu`.
     #[test]
@@ -1362,6 +1408,7 @@ mod tests {
         for flag in [
             vec!["--speed", "2"],
             vec!["--pause-at-tick", "5"],
+            vec!["--pause-menu-at-tick", "5"],
             vec!["--play-again-after-seconds", "1"],
         ] {
             let mut args = vec!["--headless-run", "10"];

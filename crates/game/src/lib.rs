@@ -57,7 +57,9 @@
 //! - [`outcome`]: the victory, defeat or draw overlay with the final hash
 //!   over the frozen world once the sim decides the match (M5a).
 //! - [`menu`]: `AppState` (`Menu`, `Skirmish`) and the main menu a plain
-//!   launch opens on, with New Game and Quit (M5b).
+//!   launch opens on, with New Game and Quit (M5b), and the pause menu
+//!   (M7).
+//! - [`settings`]: UI scale and volume, kept in `settings.ron` (M7).
 //! - [`director`]: camera and selection beats for
 //!   `--scenario enemy_outpost_walkthrough` (M4b) and `art_bench`'s
 //!   select-all (art pass); never issues a command.
@@ -103,6 +105,7 @@ pub mod placement;
 pub mod present;
 pub mod render_watchdog;
 pub mod selection;
+pub mod settings;
 pub mod sim_driver;
 pub mod speed;
 pub mod terrain_props;

@@ -671,16 +671,22 @@ pub fn add_world_input_feedback(app: &mut App) {
 
 /// Shows the drag-box node over the current [`DragRect`] once it is past
 /// the click threshold; hides it otherwise.
-fn draw_drag_box(drag: Res<DragBox>, mut nodes: Query<&mut Node, With<DragBoxNode>>) {
+/// The drag is in logical window px, the node in UI px (`UiScale`).
+fn draw_drag_box(
+    drag: Res<DragBox>,
+    scale: Option<Res<UiScale>>,
+    mut nodes: Query<&mut Node, With<DragBoxNode>>,
+) {
+    let scale = crate::settings::ui_scale(scale.as_deref());
     for mut node in &mut nodes {
         match drag.0.filter(|d| !d.is_click()) {
             Some(d) => {
                 let r = d.rect();
                 node.display = Display::Flex;
-                node.left = Val::Px(r.min.x);
-                node.top = Val::Px(r.min.y);
-                node.width = Val::Px(r.width());
-                node.height = Val::Px(r.height());
+                node.left = Val::Px(r.min.x / scale);
+                node.top = Val::Px(r.min.y / scale);
+                node.width = Val::Px(r.width() / scale);
+                node.height = Val::Px(r.height() / scale);
             }
             None => node.display = Display::None,
         }
@@ -772,7 +778,8 @@ pub fn select_idle_builder(
     }
 }
 
-/// Esc clears the selection (the pause menu takes Esc over from M6).
+/// Esc clears the selection. The pause menu (M7) opens on the same Esc and
+/// clears it itself, before this runs; without the menu this still does.
 pub fn clear_selection_on_escape(
     keys: Res<ButtonInput<KeyCode>>,
     mode: Res<OrderMode>,
@@ -1016,6 +1023,36 @@ mod tests {
 
     fn ids(v: &[u32]) -> Vec<UnitId> {
         v.iter().copied().map(UnitId).collect()
+    }
+
+    /// The drag is in window px and `UiScale` multiplies the node's
+    /// `Val::Px`, so the box drawn covers the box dragged (M7).
+    #[test]
+    fn the_drag_box_covers_the_dragged_rect_at_any_ui_scale() {
+        for scale in [0.75, 1.0, 1.5] {
+            let mut app = App::new();
+            app.insert_resource(UiScale(scale))
+                .insert_resource(DragBox(Some(DragRect {
+                    start: Vec2::new(300.0, 150.0),
+                    current: Vec2::new(600.0, 450.0),
+                })))
+                .add_systems(Startup, spawn_drag_box_node)
+                .add_systems(Update, draw_drag_box);
+            app.update();
+            let node = app
+                .world_mut()
+                .query_filtered::<&Node, With<DragBoxNode>>()
+                .single(app.world())
+                .unwrap();
+            for (val, want) in [
+                (node.left, 300.0),
+                (node.top, 150.0),
+                (node.width, 300.0),
+                (node.height, 300.0),
+            ] {
+                assert_eq!(val, Val::Px(want / scale), "{scale}");
+            }
+        }
     }
 
     #[test]

@@ -1274,7 +1274,7 @@ fn step_sim(
     // M6: while paused nothing steps, and the overstep is discarded so the
     // pause holds an exact tick and the unpause does not burst.
     if let Some(mut speed) = speed
-        && (speed.is_paused() || speed.pause_at == Some(sim.tick()))
+        && (speed.is_paused() || speed.stops_at(sim.tick()))
         && speed.hold(sim.tick())
     {
         fixed.discard_overstep(Duration::MAX);

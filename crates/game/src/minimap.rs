@@ -458,12 +458,15 @@ pub fn texel_from_norm(p: Vec2, size: (usize, usize)) -> (u16, u16) {
 /// A logical window position normalised to a UI node the way
 /// `bevy_ui`'s picking backend normalises a hit: through the node's
 /// `UiGlobalTransform` inverse (physical px) over its computed size.
+/// `ui_scale` is `UiScale`'s factor, which the node's
+/// `inverse_scale_factor` contains and a window position does not.
 pub fn norm_from_logical(
     position: Vec2,
     node: &ComputedNode,
     transform: &UiGlobalTransform,
+    ui_scale: f32,
 ) -> Vec2 {
-    let physical = position / node.inverse_scale_factor;
+    let physical = position / (node.inverse_scale_factor * ui_scale);
     transform.inverse().transform_point2(physical) / node.size()
 }
 
@@ -701,6 +704,7 @@ pub fn on_minimap_drag(
     canvas: Res<MinimapCanvas>,
     mode: Res<OrderMode>,
     nodes: Query<(&ComputedNode, &UiGlobalTransform), With<Minimap>>,
+    scale: Option<Res<UiScale>>,
     mut stats: ResMut<MinimapStats>,
     mut cameras: Query<&mut RtsCamera>,
 ) {
@@ -714,7 +718,12 @@ pub fn on_minimap_drag(
     if node.size().min_element() <= 0.0 {
         return;
     }
-    let norm = norm_from_logical(pointer.pointer_location.position, node, transform);
+    let norm = norm_from_logical(
+        pointer.pointer_location.position,
+        node,
+        transform,
+        crate::settings::ui_scale(scale.as_deref()),
+    );
     let (x, y) = texel_from_norm(norm, canvas.size);
     stats.drags += 1;
     focus_on(&mut cameras, &mut stats, x, y);
@@ -1476,6 +1485,24 @@ mod tests {
         press(&mut app, minimap, Vec2::new(0.25, 0.25));
         drag(&mut app, minimap, Vec2::new(115.0, 595.0));
         assert_eq!(focus(&mut app), before, "attack-move mode keeps the camera");
+    }
+
+    /// With `UiScale` the node is laid out in more physical px, and its
+    /// `inverse_scale_factor` contains the scale; a window position does
+    /// not, so a drag still lands on the tile under the pointer (M7).
+    #[test]
+    fn a_drag_lands_under_the_pointer_at_any_ui_scale() {
+        for scale in [0.75, 1.25, 1.5] {
+            let (mut app, minimap) = input_app(walkthrough());
+            app.insert_resource(UiScale(scale));
+            let mut node = app.world_mut().get_mut::<ComputedNode>(minimap).unwrap();
+            node.size = Vec2::splat(MINIMAP_PX * scale);
+            node.inverse_scale_factor = 1.0 / scale;
+            // A quarter of the node left of its centre, as above.
+            let left = MINIMAP_PX * scale / 4.0;
+            drag(&mut app, minimap, Vec2::new(115.0 - left, 595.0));
+            assert_eq!(focus(&mut app), Vec3::new(-31.5, 0.0, 0.5), "{scale}");
+        }
     }
 
     /// In attack-move mode a primary click issues one `AttackMove` of the

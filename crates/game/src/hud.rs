@@ -411,7 +411,8 @@ fn hud_click_tally_pending(mut check: ResMut<HudClickCheck>, pending: Res<Pendin
     check.tally(&pending);
 }
 
-/// Centre of a laid-out UI node in logical window pixels.
+/// Centre of a laid-out UI node in logical window pixels at `UiScale` 1,
+/// which every scripted run keeps (`Cli::uses_settings_file`).
 pub(crate) fn node_centre_logical(node: &ComputedNode, transform: &UiGlobalTransform) -> Vec2 {
     transform.translation * node.inverse_scale_factor
 }

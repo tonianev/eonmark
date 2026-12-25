@@ -5,9 +5,9 @@
 //! map line, the seed, New Game and Quit), and `Skirmish`, the match.
 //! `app::run` inserts the initial state explicitly ([`initial_state`]):
 //! `Menu` for a plain launch, `Skirmish` for `--scenario`, `--skip-menu`
-//! and `--spectate`. `--headless-run` has no states at all. The pause menu,
-//! the game-over screen with Play Again and the difficulty and seed
-//! selectors are M6, full menus M7.
+//! and `--spectate`. `--headless-run` has no states at all. The pause menu
+//! (M7, [`pause_menu`]) and the game-over screen (`crate::outcome`) are not
+//! states: they show over the match.
 //!
 //! The match itself is built at launch (`app::build_match`), before any
 //! state: while the menu is open the sim does not step
@@ -27,6 +27,7 @@
 
 pub mod main_menu;
 pub mod new_game;
+pub mod pause_menu;
 pub mod widgets;
 
 use std::time::Duration;

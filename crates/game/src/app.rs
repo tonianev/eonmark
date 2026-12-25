@@ -279,7 +279,8 @@ pub fn wgpu_settings(disable: Option<&str>) -> Result<Option<WgpuSettings>, Stri
 }
 
 /// The starting [`crate::speed::GameSpeed`] of a windowed session (M6):
-/// `--speed` (x1 by default), `--pause-at-tick` and `--pause-seconds`.
+/// `--speed` (x1 by default), `--pause-at-tick`, `--pause-menu-at-tick`
+/// and `--pause-seconds`.
 pub fn speed_start(cli: &Cli) -> crate::speed::GameSpeed {
     let mut speed = crate::speed::GameSpeed::at(
         cli.speed
@@ -287,6 +288,7 @@ pub fn speed_start(cli: &Cli) -> crate::speed::GameSpeed {
             .unwrap_or_default(),
     );
     speed.pause_at = cli.pause_at_tick;
+    speed.menu_at = cli.pause_menu_at_tick;
     speed.pause_for = cli.pause_seconds.map(Duration::from_secs_f64);
     speed
 }
@@ -543,6 +545,16 @@ pub fn run(cli: &Cli) -> AppExit {
     app.add_plugins((
         crate::alert::AlertPlugin,
         crate::match_scope::MatchScopePlugin,
+    ));
+    // M7: the Esc pause menu, and the UI scale and volume it sets.
+    app.add_plugins((
+        crate::settings::SettingsPlugin {
+            path: cli
+                .uses_settings_file()
+                .then(crate::settings::default_settings_path)
+                .flatten(),
+        },
+        crate::menu::pause_menu::PauseMenuPlugin,
     ));
 
     // Art pass AP10: every unit selectable by a real click (a driver
